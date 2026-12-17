@@ -24,6 +24,7 @@ from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 from wordcloud import WordCloud as wCloud  # TP 3
 from extraction import (charger_corpus)
+import pickle
 
 DOSSIER_SCRIPT = os.path.dirname(os.path.abspath(__file__))
 
@@ -245,7 +246,7 @@ if __name__ == '__main__':
   generer_plot_tsne(
         w2v_model, os.path.join(dossier_visuels, 'tsne_word2vec.png')
     )
-  res_w2v, _ = evaluer_representation(
+  res_w2v, modeles_w2v = evaluer_representation(
         '3. Word2Vec (Skip-Gram)',
         word2vec_vectoriser_corpus(docs_train, w2v_model),
         word2vec_vectoriser_corpus(docs_test, w2v_model),
@@ -272,12 +273,12 @@ if __name__ == '__main__':
           indent=2,
       )
   print('\nPipeline terminé ! Fichiers générés dans resultats_visuels/')
-  # with open(os.path.join(dossier_visuels, 'modele_demo.pkl'), 'wb') as f_pkl:
-  #   pickle.dump(
-  #     {
-  #         'type': 'word2vec',
-  #         'clf': modeles_w2v['SVM'],
-  #         'w2v_file': 'word2vec_skipgram.model',
-  #     },
-  #     f_pkl,
-  # )
+  with open(os.path.join(dossier_visuels, 'modele_demo.pkl'), 'wb') as f_pkl:
+    pickle.dump(
+      {
+          'type': 'word2vec',
+          'clf': modeles_w2v['SVM'],
+          'w2v_file': 'word2vec_skipgram.model',
+      },
+      f_pkl,
+  )
