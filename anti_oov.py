@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 import sys
 import json
 from nltk import ngrams
@@ -6,7 +6,10 @@ from nltk import ngrams
 
 # 1. Paramètre de la représentation : fragments de trois caractères.
 N = 3
-DOSSIER_SCRIPT = os.path.dirname(os.path.abspath(__file__))
+DOSSIER_SCRIPT = Path(__file__).resolve().parent
+CORPUS_PATH = DOSSIER_SCRIPT / "data" / "corpus.json"
+SPLIT_PATH = DOSSIER_SCRIPT / "data" / "split.json"
+DOSSIER_RESULTATS = DOSSIER_SCRIPT / "resultats"
 
 
 # 2. Transformer un livre prétraité en N-grammes de caractères.
@@ -35,8 +38,7 @@ def preparer_corpus_ngrammes(corpus, n=3):
 def mesurer_oov(docs_train, docs_test, n=3):
     vocab_mots = set(mot for doc in docs_train for mot in doc)
 
-    ng_train = preparer_corpus_ngrammes(docs_train, n)
-    vocab_ng = set(ng for doc in ng_train for ng in doc)
+    vocab_ng = set(extraire_ngrammes_caracteres(vocab_mots, n))
 
     mots_test = [mot for doc in docs_test for mot in doc]
     mots_oov = [mot for mot in mots_test if mot not in vocab_mots]
@@ -67,50 +69,89 @@ def mesurer_oov(docs_train, docs_test, n=3):
     }
 
 
-# 5. Exécution sur le corpus commun.
+# 5. Chargement du corpus et du split commun de Rayane.
+def charger_split():
+    if not CORPUS_PATH.exists() or not SPLIT_PATH.exists():
+        raise FileNotFoundError(
+            "Il faut d'abord le corpus commun data/corpus.json "
+            "et le split commun data/split.json."
+        )
+
+    with open(CORPUS_PATH, "r", encoding="utf-8") as f:
+        documents = json.load(f)
+
+    with open(SPLIT_PATH, "r", encoding="utf-8") as f:
+        split = json.load(f)
+
+    docs_by_id = {doc["id"]: doc for doc in documents}
+    train_ids = split["train"]
+    test_ids = split["test"]
+
+    if len(docs_by_id) != len(documents):
+        raise ValueError("Identifiants dupliques dans le corpus.")
+
+    if len(set(train_ids + test_ids)) != len(train_ids + test_ids):
+        raise ValueError("Identifiants dupliques ou chevauchement Train/Test.")
+
+    if set(train_ids + test_ids) != set(docs_by_id):
+        raise ValueError("Split incompatible avec le corpus.")
+
+    train_docs = [docs_by_id[i] for i in train_ids]
+    test_docs = [docs_by_id[i] for i in test_ids]
+
+    docs_train = [doc["text"].split() for doc in train_docs]
+    docs_test = [doc["text"].split() for doc in test_docs]
+    y_train = [doc["theme"] for doc in train_docs]
+    y_test = [doc["theme"] for doc in test_docs]
+
+    return docs_train, docs_test, y_train, y_test
+
+
+# 6. Vectorisation et evaluation avec les modules communs.
 def executer_anti_oov():
-    from bow import creer_vocabulaire
-    from tfidf import calculer_idf, tfidf_vectoriser_corpus
-    from evaluation import (
-        charger_split,
-        evaluer_representation,
-        enregistrer_resultats
-    )
+    from tfidf import TFIDF
+    from evaluation import evaluate_models, save_results
 
     docs_train, docs_test, y_train, y_test = charger_split()
 
-    ng_train = preparer_corpus_ngrammes(docs_train, N)
-    ng_test = preparer_corpus_ngrammes(docs_test, N)
+    print("Train :", len(docs_train))
+    print("Test :", len(docs_test))
 
-    vocab_ng = creer_vocabulaire(ng_train)
-    if not vocab_ng:
-        raise ValueError("Le vocabulaire des N-grammes est vide.")
+    ng_train = [
+        " ".join(extraire_ngrammes_caracteres(doc, N))
+        for doc in docs_train
+    ]
+    ng_test = [
+        " ".join(extraire_ngrammes_caracteres(doc, N))
+        for doc in docs_test
+    ]
 
-    idf_ng = calculer_idf(ng_train, vocab_ng)
+    vectorizer = TFIDF()
+    X_train = vectorizer.fit_transform(ng_train)
+    X_test = vectorizer.transform(ng_test)
 
-    X_train = tfidf_vectoriser_corpus(ng_train, vocab_ng, idf_ng)
-    X_test = tfidf_vectoriser_corpus(ng_test, vocab_ng, idf_ng)
+    if not vectorizer.vocabulary:
+        raise ValueError("Le vocabulaire des trigrammes est vide.")
 
-    resultats, _ = evaluer_representation(
-        "TF-IDF Char-Ngrams (Anti-OOV)",
-        X_train, X_test, y_train, y_test
+    print("Vocabulaire :", len(vectorizer.vocabulary))
+    print("X_train :", X_train.shape)
+    print("X_test :", X_test.shape)
+
+    resultats = evaluate_models(
+        X_train, X_test, y_train, y_test, "Anti-OOV"
     )
 
-    enregistrer_resultats(resultats, "resultats/anti_oov.json")
+    save_results(resultats, DOSSIER_RESULTATS / "anti_oov.json")
 
     bilan_oov = mesurer_oov(docs_train, docs_test, N)
-
-    dossier = os.path.join(DOSSIER_SCRIPT, "resultats")
-    os.makedirs(dossier, exist_ok=True)
-
-    with open(os.path.join(dossier, "oov.json"), "w", encoding="utf-8") as f:
-        json.dump(bilan_oov, f, ensure_ascii=False, indent=2)
+    bilan_oov["oov_fragments"] = vectorizer.calculate_oov(ng_test)
+    save_results(bilan_oov, DOSSIER_RESULTATS / "oov.json")
 
     print("\n=== Bilan OOV ===")
     print(json.dumps(bilan_oov, ensure_ascii=False, indent=2))
 
 
-# 6. Petit test indépendant du corpus et des autres étudiants.
+# 7. Petit test indépendant du corpus et des autres étudiants.
 def tester_anti_oov():
     docs_train = [["علوم", "علمي"], ["فلسفة", "فكر"]]
     docs_test = [["العلوم", "فلسفة"], ["قمر"]]
@@ -129,9 +170,13 @@ def tester_anti_oov():
     ))
 
 
-# 7. Exécuter uniquement lorsque le fichier est lancé directement.
+# 8. Exécuter uniquement lorsque le fichier est lancé directement.
 if __name__ == "__main__":
     if "--test" in sys.argv:
         tester_anti_oov()
     else:
-        executer_anti_oov()
+        try:
+            executer_anti_oov()
+        except (FileNotFoundError, ValueError, ImportError) as erreur:
+            print("Erreur :", erreur)
+            sys.exit(1)

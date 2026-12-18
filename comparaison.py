@@ -21,27 +21,20 @@ FICHIERS = {
 
 CLASSIFIEURS = [
     "SVM",
-    "Arbre de décision",
-    "Forêt aléatoire",
+    "Decision Tree",
+    "Random Forest",
     "KNN",
-    "Régression logistique"
+    "Logistic Regression"
 ]
 
-METRIQUES = ["accuracy", "precision", "recall", "f1"]
+METRIQUES = ["accuracy", "precision", "recall", "f1_score"]
 
 
 # 2. Charger les résultats des quatre représentations.
 def charger_resultats(dossier=DOSSIER_RESULTATS):
     tous_resultats = []
 
-    cles = {
-        "representation": "Representation",
-        "classifieur": "Classifieur",
-        "accuracy": "Accuracy",
-        "precision": "Precision",
-        "recall": "Recall",
-        "f1": "F1-Score"
-    }
+    cles = ["representation", "classifieur"] + METRIQUES
 
     for representation, fichier in FICHIERS.items():
         chemin = os.path.join(dossier, fichier)
@@ -61,13 +54,26 @@ def charger_resultats(dossier=DOSSIER_RESULTATS):
         for ligne in resultats:
             resultat = {}
 
-            for cle, ancienne_cle in cles.items():
-                if cle in ligne:
-                    resultat[cle] = ligne[cle]
-                elif ancienne_cle in ligne:
-                    resultat[cle] = ligne[ancienne_cle]
-                else:
-                    raise ValueError(f"Clé manquante {cle} dans {fichier}.")
+            for cle in cles:
+                if cle not in ligne:
+                    raise ValueError(
+                        f"Format incompatible dans {fichier} : clé {cle} manquante. "
+                        "Utiliser evaluation.evaluate_models pour chaque représentation."
+                    )
+                resultat[cle] = ligne[cle]
+
+            # Tous les résultats réels doivent utiliser la moyenne macro.
+            if "rapport" not in ligne or "macro avg" not in ligne["rapport"]:
+                raise ValueError(f"Rapport macro manquant dans {fichier}.")
+
+            macro = ligne["rapport"]["macro avg"]
+            for metrique, cle_rapport in [
+                ("precision", "precision"), ("recall", "recall"),
+                ("f1_score", "f1-score")
+            ]:
+                if not math.isclose(resultat[metrique], macro[cle_rapport],
+                                    abs_tol=1e-8):
+                    raise ValueError(f"Scores non macro dans {fichier}.")
 
             nom = resultat["classifieur"]
             noms_representations.add(resultat["representation"])
@@ -110,9 +116,9 @@ def comparer_resultats(resultats, dossier=DOSSIER_RESULTATS):
     for r in resultats:
         print(f"{r['representation']:<14} {r['classifieur']:<24} "
               f"{r['accuracy']:>9.4f} {r['precision']:>9.4f} "
-              f"{r['recall']:>9.4f} {r['f1']:>9.4f}")
+              f"{r['recall']:>9.4f} {r['f1_score']:>9.4f}")
 
-    for metrique, titre in [("accuracy", "Accuracy"), ("f1", "F1-score")]:
+    for metrique, titre in [("accuracy", "Accuracy"), ("f1_score", "F1-score macro")]:
         meilleur_score = max(r[metrique] for r in resultats)
 
         print(f"\nMeilleur score {titre} : {meilleur_score:.4f}")
@@ -139,7 +145,7 @@ def visualiser_resultats(resultats, dossier=DOSSIER_RESULTATS):
 
     for metrique, titre, fichier in [
         ("accuracy", "Accuracy", "comparaison_accuracy.png"),
-        ("f1", "F1-score pondéré", "comparaison_f1.png")
+        ("f1_score", "F1-score macro", "comparaison_f1.png")
     ]:
         fig, ax = plt.subplots(figsize=(11, 5.5))
 
@@ -247,7 +253,10 @@ def tester_comparaison():
                     "accuracy": score,
                     "precision": score,
                     "recall": score,
-                    "f1": score
+                    "f1_score": score,
+                    "rapport": {"macro avg": {
+                        "precision": score, "recall": score, "f1-score": score
+                    }}
                 })
 
             with open(os.path.join(dossier, fichier), "w", encoding="utf-8") as f:
