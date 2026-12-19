@@ -1,29 +1,10 @@
 from collections import Counter  # TP 5
-import json
 import os
-import re
-import time
-import arabic_reshaper
 from bidi.algorithm import get_display
 from bs4 import BeautifulSoup  # TP 1
-from gensim.models import Word2Vec  # TP 8
-import matplotlib.pyplot as plt  # TP 3 & TP 8
 import nltk
-from nltk import ConditionalFreqDist, FreqDist, ngrams  # TP 3 & TP 5
 from nltk.corpus import stopwords  # TP 2
 from nltk.stem.isri import ISRIStemmer  # Adaptation TP 2 pour l'arabe
-import numpy as np  # TP 8
-import requests  # TP 1
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.manifold import TSNE  # TP 8
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
-from sklearn.model_selection import train_test_split
-from sklearn.neighbors import KNeighborsClassifier
-from sklearn.svm import SVC
-from sklearn.tree import DecisionTreeClassifier
-from wordcloud import WordCloud as wCloud  # TP 3
-
 DOSSIER_SCRIPT = os.path.dirname(os.path.abspath(__file__))
 
 STOP_WORDS_AR = set(stopwords.words('arabic'))

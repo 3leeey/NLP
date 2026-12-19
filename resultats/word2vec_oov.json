@@ -1,0 +1,11 @@
+{
+    "representation": "Word2Vec (Skip-Gram)",
+    "taille_vocab_train": 18731,
+    "taille_vocab_w2v": 12461,
+    "tokens_test": 191300,
+    "oov_vocab_count": 1646,
+    "taux_oov_vocab_pct": 0.86,
+    "oov_w2v_count": 2290,
+    "taux_oov_w2v_pct": 1.2,
+    "docs_vecteur_nul": 0
+}

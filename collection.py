@@ -1,16 +1,8 @@
-from collections import Counter  # TP 5
 import os
 import re
-from bidi.algorithm import get_display
-from bs4 import BeautifulSoup  # TP 1
-import nltk
-from nltk.corpus import stopwords  # TP 2
-from nltk.stem.isri import ISRIStemmer  # Adaptation TP 2 pour l'arabe
-import numpy as np  # TP 8
 import requests  # TP 1
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
-from sklearn.model_selection import train_test_split
 import time
+from bs4 import BeautifulSoup  
 
 # ==============================================================================
 # CONFIGURATION GÉNÉRALE
@@ -28,8 +20,6 @@ CATEGORIES_URLS = {
 NB_LIVRES_PAR_CATEGORIE = 25
 MAX_CHAPITRES_PAR_LIVRE = 15
 
-STOP_WORDS_AR = set(stopwords.words('arabic'))
-STEMMER_AR = ISRIStemmer()
 
 
 # ==============================================================================
